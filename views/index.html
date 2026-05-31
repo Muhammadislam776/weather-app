@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WeatherPro | Professional Weather Forecast Dashboard</title>
+  
+  <!-- CSS Framework & Icon libraries -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  
+  <!-- Custom Glassmorphic Stylesheet -->
+  <link rel="stylesheet" href="/style.css">
+  
+  <!-- ChartJS Library -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body id="body">
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-expand-lg navbar-dark glass-nav sticky-top">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-white" href="/">
+        <i class="fa-solid fa-cloud-sun text-info fs-3"></i>
+        <span>WeatherPro</span>
+      </a>
+      
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Toggle navigation">
+        <i class="fa-solid fa-bars text-white fs-4"></i>
+      </button>
+      
+      <div class="collapse navbar-collapse" id="menu">
+        <div class="navbar-nav ms-auto align-items-center gap-3 mt-3 mt-lg-0">
+          <!-- Temp Unit Selector Toggle -->
+          <div class="pill-switcher" id="unitSwitcher">
+            <button class="pill-btn active" id="unitC" onclick="changeUnit('C')">°C</button>
+            <button class="pill-btn" id="unitF" onclick="changeUnit('F')">°F</button>
+          </div>
+          
+          <!-- Theme Light/Dark Mode Button -->
+          <button class="btn btn-outline-light rounded-circle border-0 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;" onclick="toggleMode()" title="Toggle Dark/Light Mode">
+            <i id="themeIcon" class="fa-solid fa-moon"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO SECTION -->
+  <section class="hero text-center container">
+    <h1 class="display-4 fw-bold mb-2">Weather Forecast Dashboard</h1>
+    <p class="lead">Search any city or use your location for precise weather insights and live metrics</p>
+  </section>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="container my-4">
+    <div class="row g-4 justify-content-center">
+      
+      <!-- 1. SEARCH PANEL -->
+      <div class="col-12 col-lg-8">
+        <div class="card glass-card search-card shadow-lg">
+          <h5 class="mb-3 d-flex align-items-center gap-2">
+            <i class="fa-solid fa-magnifying-glass text-info"></i>
+            <span>Search Weather</span>
+          </h5>
+          
+          <!-- Search input group with Geolocation -->
+          <div class="search-input-group gap-2 mt-2 align-items-stretch">
+            <div class="position-relative flex-grow-1">
+              <input id="cityInput" type="text" class="form-control search-input w-100" placeholder="Enter city name (e.g. London, Paris, Tokyo)..." autocomplete="off" style="padding-right: 50px;">
+              <button class="geo-btn" onclick="geolocateUser()" title="Use Current Location" style="right: 16px;">
+                <i class="fa-solid fa-location-crosshairs"></i>
+              </button>
+              <!-- Suggestions Dropdown -->
+              <div id="suggestions" style="display: none;"></div>
+            </div>
+            <button onclick="searchWeather()" class="btn btn-primary px-4 rounded-pill d-flex align-items-center justify-content-center gap-2" style="font-weight: 600; font-family: var(--font-display); background-color: var(--accent); border-color: var(--accent); color: var(--btn-primary-text);">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>Search</span>
+            </button>
+          </div>
+          
+          <!-- Saved/Favorite Cities List -->
+          <div id="favoritesList" class="favorites-container mt-3" style="display: none;">
+            <!-- Favorite pills render here -->
+          </div>
+        </div>
+      </div>
+      
+      <!-- LOADING SPINNER OVERLAY -->
+      <div id="loadingOverlay" class="loading-overlay">
+        <div class="text-center">
+          <div class="loading-spinner mb-3"></div>
+          <h5 class="text-white fw-bold">Fetching Live Weather...</h5>
+        </div>
+      </div>
+
+      <!-- WEATHER DASHBOARD RESULTS (Hidden until loaded) -->
+      <div id="dashboardResults" class="row g-4 mt-2 justify-content-center" style="display: none;">
+        
+        <!-- 2. CURRENT PRIMARY CARD -->
+        <div class="col-12 col-md-5">
+          <div class="card glass-card main-weather-card h-100 shadow-lg">
+            <div class="weather-header">
+              <div class="text-start">
+                <h3 id="currentCity" class="mb-1">London</h3>
+                <span id="currentDate" class="text-secondary small fw-bold">Sunday, May 31</span>
+              </div>
+              <button id="favoriteToggle" class="fav-toggle-btn" onclick="toggleFavorite()" title="Star location">
+                <i class="fa-regular fa-star"></i>
+              </button>
+            </div>
+            
+            <div class="weather-icon-container">
+              <i id="currentWeatherIcon" class="fa-solid fa-cloud-sun weather-icon"></i>
+            </div>
+            
+            <div class="temp-display" id="currentTemperature">22°C</div>
+            <div class="weather-desc" id="currentWeatherDesc">Partly Cloudy</div>
+            <div class="weather-highlow" id="currentHighLow">H: 24°C &nbsp;•&nbsp; L: 14°C</div>
+          </div>
+        </div>
+        
+        <!-- 3. DETAILED METRICS GRID -->
+        <div class="col-12 col-md-7">
+          <div class="card glass-card h-100 shadow-lg">
+            <h5 class="mb-4 d-flex align-items-center gap-2">
+              <i class="fa-solid fa-circle-info text-info"></i>
+              <span>Weather Conditions</span>
+            </h5>
+            
+            <div class="details-grid">
+              <!-- Feels Like -->
+              <div class="detail-item">
+                <i class="fa-solid fa-temperature-half detail-icon text-warning"></i>
+                <div class="detail-label">Feels Like</div>
+                <div class="detail-value" id="feelsLikeVal">24°C</div>
+              </div>
+              
+              <!-- Humidity -->
+              <div class="detail-item">
+                <i class="fa-solid fa-droplet detail-icon text-info"></i>
+                <div class="detail-label">Humidity</div>
+                <div class="detail-value" id="humidityVal">64%</div>
+              </div>
+              
+              <!-- UV Index -->
+              <div class="detail-item">
+                <i class="fa-solid fa-sun detail-icon text-danger"></i>
+                <div class="detail-label">UV Index</div>
+                <div class="detail-value" id="uvVal">5 (Mod)</div>
+              </div>
+              
+              <!-- Wind Speed -->
+              <div class="detail-item">
+                <i class="fa-solid fa-wind detail-icon text-teal"></i>
+                <div class="detail-label">Wind</div>
+                <div class="detail-value" id="windVal">14 km/h</div>
+              </div>
+              
+              <!-- Rain Probability -->
+              <div class="detail-item">
+                <i class="fa-solid fa-cloud-umbrella detail-icon text-primary"></i>
+                <div class="detail-label">Rain Prob</div>
+                <div class="detail-value" id="rainVal">10%</div>
+              </div>
+              
+              <!-- Air Pressure -->
+              <div class="detail-item">
+                <i class="fa-solid fa-gauge detail-icon text-success"></i>
+                <div class="detail-label">Pressure</div>
+                <div class="detail-value" id="pressureVal">1013 hPa</div>
+              </div>
+              
+              <!-- Sunrise -->
+              <div class="detail-item">
+                <i class="fa-solid fa-circle-up detail-icon text-warning"></i>
+                <div class="detail-label">Sunrise</div>
+                <div class="detail-value" id="sunriseVal">05:14 AM</div>
+              </div>
+              
+              <!-- Sunset -->
+              <div class="detail-item">
+                <i class="fa-solid fa-circle-down detail-icon text-purple"></i>
+                <div class="detail-label">Sunset</div>
+                <div class="detail-value" id="sunsetVal">08:42 PM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. WEATHER RECOMMENDATIONS / INSIGHTS -->
+        <div class="col-12 col-lg-12">
+          <div class="card glass-card insights-card shadow">
+            <div class="insights-title">
+              <i class="fa-solid fa-lightbulb text-warning fs-4"></i>
+              <span>Smart Weather Insights</span>
+            </div>
+            <ul id="insightsList" class="insights-list">
+              <li><i class="fa-solid fa-circle-check"></i> Great conditions for outdoor runs and sports today!</li>
+              <li><i class="fa-solid fa-circle-check"></i> UV levels are high. Grab sunscreen and sunglasses before going out.</li>
+              <li><i class="fa-solid fa-circle-check"></i> Wear light breathable clothing.</li>
+            </ul>
+          </div>
+        </div>
+        
+        <!-- 5. FORECAST TABS SECTION (Hourly vs Daily) -->
+        <div class="col-12">
+          <div class="card glass-card shadow-lg">
+            <div class="section-header flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
+              <h5 class="mb-0 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-calendar-days text-info"></i>
+                <span>Weather Forecast</span>
+              </h5>
+              
+              <!-- Custom Segmented Tab Switches -->
+              <div class="nav-pills-custom">
+                <button class="nav-link-custom active" id="btnHourly" onclick="switchForecastTab('hourly')">24-Hour View</button>
+                <button class="nav-link-custom" id="btnDaily" onclick="switchForecastTab('daily')">7-Day Outlook</button>
+              </div>
+            </div>
+            
+            <!-- Hourly tab scroll area -->
+            <div id="hourlyForecastContainer" class="horizontal-scroll-container">
+              <!-- Render hourly forecast cards dynamically -->
+            </div>
+            
+            <!-- Daily grid area (hidden by default) -->
+            <div id="dailyForecastContainer" class="daily-grid" style="display: none;">
+              <!-- Render daily forecast cards dynamically -->
+            </div>
+          </div>
+        </div>
+        
+        <!-- 6. ANALYTICS TEMPERATURE TREND CHART -->
+        <div class="col-12">
+          <div class="card glass-card chart-card shadow-lg">
+            <div class="section-header flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
+              <h5 class="mb-0 d-flex align-items-center gap-2">
+                <i class="fa-solid fa-chart-line text-info"></i>
+                <span>Weather Trends Analysis</span>
+              </h5>
+              
+              <!-- Chart Metrics selectors -->
+              <div class="chart-controls">
+                <button class="chart-btn active" id="chartBtnTemp" onclick="switchChartMetric('temp')">Temperature</button>
+                <button class="chart-btn" id="chartBtnRain" onclick="switchChartMetric('rain')">Rain Probability</button>
+                <button class="chart-btn" id="chartBtnWind" onclick="switchChartMetric('wind')">Wind Speed</button>
+              </div>
+            </div>
+            
+            <div class="chart-canvas-container mt-2">
+              <canvas id="chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </div> <!-- END DASHBOARD RESULTS -->
+      
+      <!-- Welcome Placeholder Card (Shown when no location is queried) -->
+      <div id="welcomePlaceholder" class="col-12 col-lg-8">
+        <div class="card glass-card text-center p-5 shadow-lg border border-primary border-opacity-25">
+          <i class="fa-solid fa-location-dot text-info display-2 mb-4 animate-bounce" style="animation: floatIcon 3s infinite ease-in-out;"></i>
+          <h3 class="fw-bold mb-3">Welcome to WeatherPro</h3>
+          <p class="text-secondary mx-auto" style="max-width: 500px;">
+            Get started by entering a city name in the search box above, selecting one of your favorited cities, or clicking the location icon to query weather at your current GPS coordinates.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="container text-center">
+      <p class="mb-1"><i class="fa-solid fa-cloud-sun text-info me-2"></i><strong>WeatherPro Forecast Dashboard</strong> &copy; 2026</p>
+      <p class="small text-secondary">Powered by Open-Meteo API &bull; Designed by Muhammad Islam</p>
+    </div>
+  </footer>
+
+  <!-- JS Libraries & Core Controller Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
